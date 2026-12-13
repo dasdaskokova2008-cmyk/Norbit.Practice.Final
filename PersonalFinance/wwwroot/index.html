@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Личный бюджет</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/vue.global.prod.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+  <header><div class="wrap head">
+    <strong>Личный бюджет</strong>
+    <nav><button v-for="(label,key) in tabs" :key="key" :class="{current: tab===key}" @click="tab=key">{{label}}</button></nav>
+  </div></header>
+  <main class="wrap">
+    <section class="offer" v-if="wallet?.offer>0 && month===current">
+      <div>С прошлого месяца осталось <strong>{{money(wallet.offer)}}</strong>
+        <small>Можно перевести часть суммы в копилку или оставить деньги на счёте.</small></div>
+      <button class="link" @click="openMoney(terms?'remainder':'terms')">{{terms?'Выбрать сумму':'Настроить копилку'}}</button>
+      <button :disabled="saving" @click="operation='remainder';submitMoney(true)">Оставить на счёте</button>
+    </section>
+
+    <div class="row heading">
+      <h1>{{tabs[tab]}}</h1>
+      <button v-if="tab!=='savings'" class="primary" @click="openForm(tab)">＋ {{addLabels[tab]}}</button>
+    </div>
+    <p class="hint" v-if="tab==='categories'">Укажите, сколько планируете тратить в месяц на питание, транспорт и другие нужды. Изменение суммы действует только для выбранного месяца.</p>
+    <p class="hint" v-if="tab==='items'">Укажите, из какого раздела бюджета вычитается расход. Например, такси и проезд входят в «Транспорт».</p>
+    <p v-if="error" role="alert">{{error}} <button @click="load">Обновить</button></p>
+    <template v-if="wallet && !error">
+    <section v-if="tab!=='items' && tab!=='savings'" class="row filters">
+      <div v-if="tab==='transactions'" class="switch">
+        <button v-for="(label,key) in periods" :key="key" :class="{chosen:period===key}" @click="period=key">{{label}}</button>
+      </div>
+      <div class="picker" v-if="tab==='categories'||period!=='all'">
+        <button aria-label="Назад" @click="shift(-1)">‹</button>
+        <input v-if="tab==='transactions'&&period==='day'" aria-label="День" type="date" :value="day" @change="setDay($event.target.value)">
+        <input v-else type="month" aria-label="Месяц" :value="month" @change="setMonth($event.target.value)">
+        <button aria-label="Вперёд" @click="shift(1)">›</button>
+      </div>
+    </section>
+    <section class="cash" v-if="tab==='categories'||(tab==='transactions'&&period==='month')">
+      <div><small>{{month===current?'На счёте':'Остаток за месяц'}}</small>
+        <strong v-if="plan.initial===null && !plan.income && !plan.opening">—</strong>
+        <strong v-else :class="{negative:plan.cash<0}">{{money(plan.cash)}}</strong>
+        <small v-if="plan.initial===null">Начальная сумма ещё не указана</small>
+        <small v-else>В начале месяца {{money(plan.initial)}}</small>
+        <small v-if="plan.income">Дополнительные поступления {{money(plan.income)}}</small>
+        <small v-if="plan.opening">Перенос с прошлого месяца {{money(plan.opening)}}</small>
+      </div>
+      <div class="buttons">
+        <button class="outline" @click="openMoney('initial')">{{plan.initial===null?'Задать бюджет':'Изменить бюджет'}}</button>
+        <button v-if="month===current" class="outline" @click="openMoney('income')">Пополнить счёт</button>
+      </div>
+    </section>
+    <section class="distribution" v-if="tab==='categories'">
+      <div>
+        <strong v-if="plan.initial===null && !plan.income && !plan.opening">Задайте бюджет, чтобы рассчитать остаток.</strong>
+        <strong v-else-if="plan.shortage">Не хватает {{money(plan.shortage)}}. Пополните счёт или снимите деньги из копилки.</strong>
+        <strong v-else-if="plan.unallocated<0">План превышает бюджет на {{money(-plan.unallocated)}}</strong>
+        <strong v-else>Не распределено {{money(plan.unallocated)}}</strong>
+        <small v-if="plan.lines.some(l=>l.spent>l.amount)">Есть перерасход. Пересчёт изменит только план этого месяца.</small>
+      </div>
+      <button v-if="plan.lines.some(l=>l.spent>l.amount)||plan.unallocated<0" class="outline" :disabled="plan.shortage>0 || (plan.initial===null && !plan.income && !plan.opening)" @click="openMoney('rebalance')">Перераспределить</button>
+    </section>
+    <template v-if="tab==='transactions'">
+      <section class="summary">
+        <div><small>Потрачено {{periodText}}</small><b>{{money(total)}}</b>
+          <span v-if="period==='day'" :class="['sticker',sticker.color]">{{sticker.text}}</span>
+        </div>
+        <div v-if="period==='month' && (plan.initial!==null||plan.income||plan.opening)" class="plan">
+          <div class="row"><small>Всего на месяц</small><span>{{money(budget)}}</span></div>
+          <div class="track"><div :style="{width:progress+'%'}" :class="{over:spent>budget}"></div></div>
+          <div class="row"><span>{{spent>budget?'Перерасход':'Осталось'}}</span><strong>{{money(Math.abs(budget-spent))}}</strong></div>
+          <button v-if="plan.lines.some(l=>l.spent>l.amount)" class="link" @click="tab='categories'">Перерасход по разделам →</button>
+        </div>
+      </section>
+    </template>
+    <section v-if="tab==='savings'">
+      <div class="summary" v-if="terms">
+        <div><small>В копилке</small><b>{{money(wallet.savings.balance)}}</b>
+          <small>На счёте {{money(plan.cash)}}</small>
+          <small v-if="wallet.savings.available<wallet.savings.balance">Доступно для снятия {{money(wallet.savings.available)}}. Предварительные проценты станут доступны в конце месяца.</small></div>
+        <div><strong>{{terms.rate}}% годовых</strong>
+          <small>{{terms.basis==='daily'?'На остаток в конце дня':'На минимальный остаток за месяц'}}</small>
+          <small>Зачисление {{ {daily:'каждый день',monthly:'в конце месяца',yearly:'в конце года'}[terms.frequency] }}</small>
+          <small>Зачислено процентов {{money(wallet.savings.earned)}} · К выплате {{money(wallet.savings.pending)}}</small></div>
+      </div>
+      <div class="buttons" v-if="terms">
+        <button class="primary" @click="openMoney('deposit')">В копилку</button>
+        <button class="outline" @click="openMoney('withdraw')">Снять на счёт</button>
+        <button @click="openMoney('terms')">Настройки</button>
+      </div>
+      <div v-else class="empty"><h2>Настройте копилку</h2><p>Выберите ставку, способ расчёта и частоту зачисления процентов.</p>
+        <button class="primary" @click="openMoney('terms')">Создать копилку</button></div>
+    </section>
+    <template v-else>
+    <div class="scroll">
+      <table :class="tab">
+        <thead><tr><th v-for="h in headers[tab]" :key="h">{{h}}</th><th aria-label="Действия"></th></tr></thead>
+        <tbody>
+          <tr v-for="r in rows" :key="r.id">
+            <template v-if="tab==='transactions'">
+              <td>{{pretty(r.date)}}</td><td><strong>{{item(r.itemId)?.name}}</strong><small>{{category(item(r.itemId)?.categoryId)?.name}}</small></td>
+              <td class="comment">{{r.comment||'—'}}</td><td class="amount">{{money(r.amount)}}</td>
+            </template>
+            <template v-else-if="tab==='categories'">
+              <td><strong>{{r.name}}</strong></td><td>{{money(r.budget)}}</td>
+              <td>{{money(byCategory[r.id]||0)}}</td>
+              <td :class="{negative:r.isActive && r.budget<(byCategory[r.id]||0)}">{{r.isActive?money(r.budget-(byCategory[r.id]||0)):'Вне бюджета'}}</td>
+            </template>
+            <template v-else>
+              <td><strong>{{r.name}}</strong></td><td>{{category(r.categoryId)?.name}}</td><td>{{r.isActive?'Активен':'Отключён'}}</td>
+            </template>
+            <td class="actions"><button @click="openForm(tab,r)">Изменить</button><button @click="remove(r)" class="danger">Удалить</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="empty" v-if="!rows.length && !error && !loading">
+      <h2>{{tab==='transactions'?'За этот период расходов нет':'Список пока пуст'}}</h2>
+      <p v-if="tab==='transactions'">Добавьте расход или выберите другой период.</p>
+      <button class="link" @click="openForm(tab)">{{addLabels[tab]}}</button>
+    </div>
+    </template>
+    <details v-if="(tab==='categories'||tab==='savings') && history.length">
+      <summary>{{tab==='categories'?'Бюджеты и переводы за всё время':'История копилки'}}</summary>
+      <div class="ledger" v-for="m in history" :key="m.kind+m.id+m.date">
+        <small>{{pretty(m.date)}}</small><div>{{movementName(m)}}<small>{{m.note}}</small></div><strong>{{money(m.amount)}}</strong>
+      </div>
+    </details>
+    </template>
+    <p v-if="loading">Загрузка…</p>
+    <p class="notice" role="status">{{notice}}</p>
+    <footer><a href="/swagger" target="_blank">Документация API ↗</a></footer>
+  </main>
+  <dialog ref="moneyDialog" @cancel="formError=''">
+    <form @submit.prevent="submitMoney()">
+      <div class="row"><h2>{{actionLabel}}</h2><button class="close" type="button" aria-label="Закрыть" @click="$refs.moneyDialog.close()">×</button></div>
+      <template v-if="operation==='terms'">
+        <label>Ставка годовых, %<input required inputmode="decimal" v-model="draft.rate" placeholder="Например, 12"></label>
+        <label>На какую сумму считать проценты<select v-model="draft.basis">
+          <option value="daily">Остаток на конец каждого дня</option>
+          <option value="minimum">Минимальный остаток за месяц</option></select></label>
+        <label>Когда зачислять проценты<select v-model="draft.frequency">
+          <option value="daily">Каждый день</option><option value="monthly">В конце месяца</option><option value="yearly">В конце года</option>
+        </select></label>
+        <small>Условия действуют с сегодняшнего дня. Зачисленные проценты остаются в копилке.</small>
+        <small v-if="draft.basis==='minimum'">Берём наименьший остаток на конец дня в этом месяце. Если он снизится, пересчитаем проценты за месяц. До конца месяца такие проценты нельзя снять.</small>
+      </template>
+      <template v-else-if="operation==='rebalance'">
+        <label>Как сократить остальные суммы<select v-model="method" @change="calculate">
+          <option value="proportional">Сохранить доли бюджета</option><option value="equal">Уменьшить поровну</option>
+        </select></label>
+        <small>Сначала используем нераспределённые деньги. План каждого раздела останется не ниже уже потраченного.</small>
+        <div class="change" v-for="line in changes" :key="line.id">
+          <strong>{{line.name}}</strong><span>{{money(line.amount)}} → {{money(line.proposed)}}</span>
+        </div>
+        <small v-if="preview && !changes.length">Менять план не нужно.</small>
+      </template>
+      <template v-else>
+        <small v-if="operation==='initial'">Месяц {{month}}. Укажите только новые деньги, без остатка и дополнительных пополнений.</small>
+        <small v-if="operation==='remainder'">Доступно {{money(wallet.offer)}}. Остальное останется на счёте.</small>
+        <small v-if="operation==='deposit'||operation==='withdraw'">Доступно {{money(Math.max(0,operation==='deposit'?plan.cash:wallet.savings.available))}}</small>
+        <label>Сумма, ₽<input required inputmode="decimal" placeholder="0,00" v-model="draft.amount"></label>
+        <label v-if="operation==='income'">Источник<input maxlength="100" placeholder="Например, премия" v-model="draft.note"></label>
+      </template>
+      <p v-if="formError" role="alert">{{formError}}</p>
+      <div class="bottom"><button type="button" @click="$refs.moneyDialog.close()">Отмена</button>
+        <button class="primary" :disabled="saving || (operation==='rebalance'&&!changes.length)">{{operation==='rebalance'?'Применить':operation==='remainder'?'Перевести':'Сохранить'}}</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog ref="dialog" @cancel="formError=''">
+    <form @submit.prevent="save">
+      <div class="row"><h2>{{form.id?'Изменить '+nouns[kind]:addLabels[kind]}}</h2>
+        <button type="button" class="close" aria-label="Закрыть" @click="$refs.dialog.close()">×</button></div>
+      <template v-if="kind==='transactions'">
+        <label>Дата<input type="date" required v-model="form.date"></label>
+        <label>Сумма, ₽<input required type="text" inputmode="decimal" placeholder="0,00" v-model="form.amount"></label>
+        <label>Вид расхода<select v-model="form.itemId" required :disabled="locked">
+          <option value="" disabled>Выберите вид расхода</option>
+          <option v-for="i in selectable" :key="i.id" :value="i.id">{{i.name}} · {{category(i.categoryId)?.name}}</option>
+        </select></label>
+        <small v-if="locked">Этот вид расхода отключён. Можно изменить дату, сумму и комментарий.</small>
+        <label>Комментарий<input maxlength="250" v-model="form.comment" placeholder="Необязательно"></label>
+      </template>
+      <template v-else>
+        <label>{{kind==='categories' ? 'На что планируете потратить?' : 'Название вида расхода'}}<input :placeholder="kind==='categories' ? 'Например, транспорт' : 'Например, такси'" required maxlength="100" v-model="form.name"></label>
+        <label v-if="kind==='categories'">Сколько на месяц, ₽<input required inputmode="decimal" v-model="form.budget"></label>
+        <label v-else>Раздел бюджета<select v-model="form.categoryId" required>
+          <option value="" disabled>Выберите раздел бюджета</option>
+          <option v-for="c in categories" :key="c.id" :value="c.id">{{c.name}}</option>
+        </select></label>
+        <label class="checkbox"><input type="checkbox" v-model="form.isActive"> {{kind==='categories' ? 'Учитывать в бюджете' : 'Можно выбирать при добавлении расхода'}}</label>
+      </template>
+      <p v-if="formError" role="alert">{{formError}}</p>
+      <div class="bottom"><button type="button" @click="$refs.dialog.close()">Отмена</button>
+        <button class="primary" :disabled="saving">Сохранить</button></div>
+    </form>
+  </dialog>
+</div>
+</body>
+</html>

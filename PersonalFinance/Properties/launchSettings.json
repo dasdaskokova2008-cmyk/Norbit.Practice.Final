@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "PersonalFinance": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "http://127.0.0.1:5193",
+      "environmentVariables": { "DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE": "false" }
+    }
+  }
+}

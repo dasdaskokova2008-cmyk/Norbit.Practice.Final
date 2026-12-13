@@ -1,0 +1,117 @@
+*{box-sizing:border-box}
+:root{--accent:#265848;--line:#dedfd9;--muted:#656c67;--red:#a1382d}
+body{margin:0;background:#fafaf7;color:#232c28;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+[v-cloak]{display:none}
+.wrap{width:min(1060px,92%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.head,.row,nav,.switch,.picker,.bottom,.checkbox{display:flex;align-items:center}
+.head{gap:54px;min-height:70px}
+.head strong{font: bold 23px Georgia,serif;letter-spacing:-.7px}
+nav{gap:28px}
+button,input,select{font:inherit;color:inherit}
+button{border:none;background:transparent;cursor:pointer;padding:9px 13px;border-radius:6px;white-space:nowrap}
+button:hover{background:#eff1ec}
+button:disabled{opacity:.55}
+nav button{padding:24px 0 22px;border-bottom:3px solid transparent;border-radius:0;color:var(--muted)}
+nav .current{border-color:var(--accent);color:var(--accent);font-weight:600}
+.row{justify-content:space-between;gap:12px}
+.heading{margin:44px 0 24px}
+h1,h2,p{margin:0}
+h1{font:normal 40px/1.2 Georgia,serif;letter-spacing:-1px}
+h2{font-size:21px;font-weight:600}
+.primary{background:var(--accent);color:#fff;padding:11px 18px;font-weight:500}
+.primary:hover{background:#174234}
+.filters{justify-content:flex-start;gap:22px;flex-wrap:wrap;margin-bottom:26px}
+.switch{background:#ebede8;padding:3px;border-radius:7px}
+.switch button{font-size:14px;padding:6px 15px}
+.chosen{background:#fff;box-shadow:0 1px 3px #14271a1a}
+.picker{border:1px solid var(--line);border-radius:6px;background:white}
+.picker button{font-size:23px;padding:0 12px;line-height:38px}
+.picker input{border:0;padding:5px;width:175px}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:34px;background:#edf2ec;padding:24px 30px;margin-bottom:32px;border-radius:8px;align-items:center}
+small{display:block;color:var(--muted);font-size:14px}
+.summary b{display:block;font-weight:550;font-size:36px;letter-spacing:-1px}
+.plan{font-size:14px}
+.track{height:7px;border-radius:4px;background:#d3ded5;margin:12px 0;overflow:hidden}
+.track div{background:#427c64;height:100%}
+.track .over{background:var(--red)}
+.sticker{display:inline-block;font-size:14px;margin-top:8px;padding:4px 10px;border-radius:5px}
+.green{background:#c9e8ce;color:#185424}
+.yellow{background:#ffe5a0;color:#624610}
+.red{background:#ffc9c4;color:#8f1b1b}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:15px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted);font-size:14px;white-space:nowrap}
+td:first-child, .amount{white-space:nowrap}
+td{overflow-wrap:anywhere;max-width:230px}
+td strong{font-weight:550;white-space:normal}
+.amount{font-weight:600}
+.actions{text-align:right;white-space:nowrap;width:1%}
+.actions button,.link{font-size:14px;padding:6px 8px;color:var(--accent)}
+.actions .danger,.negative,[role=alert]{color:var(--red)}
+.empty{text-align:center;padding:56px 10px}
+.empty p,.notice{color:var(--muted);margin:7px 0}
+.link{text-decoration:underline;text-underline-offset:4px}
+dialog{border:1px solid var(--line);border-radius:12px;width:min(430px,94%);padding:24px;color:inherit}
+dialog::backdrop{background:#10231f55}
+.close{font-size:23px;line-height:1}
+label{display:block;font-size:14px;margin:17px 0 6px}
+input,select{display:block;background:white;width:100%;padding:10px 12px;border:1px solid #bec5c0;border-radius:5px}
+label input,label select{margin-top:5px;font-size:16px}
+.checkbox input{width:auto;margin:0 8px 0 0;accent-color:var(--accent)}
+.bottom{justify-content:flex-end;gap:10px;margin-top:24px}
+[role=alert]{margin-top:14px}
+.hint{color:var(--muted);margin:0 0 20px}
+@media(max-width:820px){
+.head{flex-wrap:wrap;gap:0;padding-top:16px}
+nav{order:3;width:100%;justify-content:space-between;gap:6px;font-size:clamp(12px,3.55vw,15px)}
+nav button{white-space:normal}
+.heading{flex-wrap:wrap}
+nav button{padding:14px 0 10px}
+h1{font-size:30px}
+.heading{margin:25px 0 20px}
+.primary{padding:10px;font-size:14px}
+.summary{grid-template-columns:1fr;gap:12px;padding:18px}
+.summary b{font-size:30px}
+.filters{gap:10px}
+th,td{padding:10px 7px}
+td{min-width:105px}
+.actions button{display:block}
+}
+@media(max-width:700px){
+  table,tbody{display:block}
+  thead{display:none}
+  tbody tr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;border-bottom:1px solid var(--line);padding:14px 0}
+  tbody td{border:0;max-width:none;min-width:0;padding:0;white-space:normal!important}
+  .transactions td:first-child,.comment{grid-column:1/-1;color:var(--muted);font-size:14px}
+  .transactions .amount{grid-area:2/2}
+  .actions{grid-column:1/-1;width:auto;display:flex;gap:15px}
+  .actions button{padding:5px 0}
+  .categories td:first-child{grid-column:1/-1}
+  .categories td:nth-child(2)::before{content:'План '}
+  .categories td:nth-child(3)::before{content:'Траты '}
+  .categories td:nth-child(4){grid-column:1/-1}
+  .categories td:nth-child(4)::before{content:'Остаток · '}
+  .items td:nth-child(3){color:var(--muted)}
+}
+.buttons,.cash,.offer,.distribution,.change{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cash,.distribution,.change{justify-content:space-between}
+.cash,.offer,.distribution{padding:18px 0;border-top:1px solid var(--line);margin-bottom:10px}
+.cash strong{display:block;font-size:26px}
+.outline{border:1px solid #bfcbc4;color:var(--accent);background:white}
+.offer{margin:20px auto;background:#edf2ec;padding:16px;border-radius:8px}
+.offer div{flex:1 1 270px}
+.change,.ledger{padding:12px 0;border-bottom:1px solid var(--line)}
+.ledger{display:grid;grid-template-columns:100px 1fr auto;gap:8px;overflow-wrap:anywhere}
+details{margin-top:32px}
+summary{cursor:pointer;color:var(--accent)}
+dialog small{margin-top:12px}
+footer{padding:42px 0 24px;text-align:right}
+footer a{color:var(--muted);font-size:13px}
+@media(max-width:820px){
+nav{display:grid;grid-template-columns:1fr 1fr;font-size:14px}
+nav button{padding:8px 0}
+.ledger{grid-template-columns:1fr auto}
+.ledger small:first-child{grid-column:1/-1}
+}
